@@ -37,6 +37,11 @@ export class ChatController implements vscode.Disposable {
   private live = new Map<string, Live>();
   /** Replies running on the instance, started anywhere (web app, API, a schedule): conversation id → workspace id. */
   private remoteRunning = new Map<string, string>();
+  // Replies that ended here but that the instance has not saved yet (it says so with `run_ended`): until then it
+  // still reports them running, without the reply, so a reload would make the reply vanish and replay.
+  private settling = new Set<string>();
+  /** The last state sent to the webviews: an identical one is not sent again, so the page is not redrawn for nothing. */
+  private lastState: string | undefined;
   private watching: { dispose(): void } | undefined;
   private pending = new Map<string, ReturnType<typeof setTimeout>>();
   private transfer: "pull" | "push" | undefined;
@@ -81,6 +86,8 @@ export class ChatController implements vscode.Disposable {
       await this.ready;
       switch (msg.type) {
         case "ready":
+          // A page that just loaded has nothing drawn yet: it gets the state even if it did not change.
+          this.lastState = undefined;
           await this.load();
           break;
         case "signIn":
@@ -193,6 +200,7 @@ export class ChatController implements vscode.Disposable {
         case "ready":
           // A new connection: whatever happened while disconnected is caught up by reloading everything.
           this.setRemoteRunning(new Map(e.running.map((r) => [r.conversationId, r.workspaceId])));
+          for (const id of this.settling) if (!this.remoteRunning.has(id)) this.settling.delete(id);
           await this.load();
           break;
         case "workspaces_changed":
@@ -210,8 +218,10 @@ export class ChatController implements vscode.Disposable {
           if (e.type === "run_started") next.set(e.conversationId, e.workspaceId);
           else next.delete(e.conversationId);
           this.setRemoteRunning(next);
-          // A reply started elsewhere in the shown conversation: show its message and follow the reply live.
-          if (e.type === "run_started" && e.conversationId === this.conversationId) await this.loadMessages();
+          // Started: show its message and follow the reply live. Ended: the instance has saved it, so it is reloaded.
+          // A new run also means the previous one was saved, should its `run_ended` have been missed.
+          const settled = this.settling.delete(e.conversationId) && e.type === "run_ended";
+          if (e.conversationId === this.conversationId && (e.type === "run_started" || settled)) await this.loadMessages();
           break;
         }
       }
@@ -272,6 +282,8 @@ export class ChatController implements vscode.Disposable {
     if (this.live.has(conversationId)) return;
     const detail = await this.client.getConversation(workspaceId, conversationId);
     if (this.workspaceId !== workspaceId || this.conversationId !== conversationId || this.live.has(conversationId)) return;
+    if (detail.running && this.settling.has(conversationId)) return;
+    this.settling.delete(conversationId);
     this.messages = this.withLines(conversationId, detail.messages);
     this.messagesOf = conversationId;
     this.snapshot = detail.snapshot ? { workspaceId, sha: detail.snapshot } : undefined;
@@ -352,8 +364,8 @@ export class ChatController implements vscode.Disposable {
       }
       if (live.local) this.runningChanged.fire(this.isRunning);
     }
-    // The reply may have changed the agent's files: reloading moves the snapshot shown in the header.
-    if (ended && this.conversationId === conversationId) await this.loadMessages().catch(() => undefined);
+    // Reloaded on `run_ended`, once saved: that moves the header's snapshot if the reply changed the agent's files.
+    if (ended) this.settling.add(conversationId);
     if (!ended && !live.abort.signal.aborted && this.conversationId === conversationId) await this.loadMessages();
   }
 
@@ -488,6 +500,9 @@ export class ChatController implements vscode.Disposable {
       transfer: this.transfer,
       snapshot: this.snapshot && this.snapshot.workspaceId === workspaceId ? this.snapshot.sha : undefined,
     };
+    const json = JSON.stringify(state);
+    if (json === this.lastState) return;
+    this.lastState = json;
     this.post({ type: "state", state });
   }
 
