@@ -55,3 +55,9 @@ test("lists a push's files with their line counts and snapshot, then what the in
   assert.ok(text.endsWith("node_modules\n"));
   assert.ok(filesLogText(log(), "reviewer").includes("\nSnapshot unknown\n"));
 });
+
+test("lists what a pull left on the agent, quoted so an odd name shows as it is", () => {
+  const text = filesLogText(log({ action: "pull", files: [{ path: "a", change: "pulled" }], skipped: ["a:b.md"] }), "reviewer");
+  assert.ok(text.includes("left on the agent"));
+  assert.ok(text.endsWith('"a:b.md"\n'));
+});

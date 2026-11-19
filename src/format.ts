@@ -77,6 +77,7 @@ export function filesLogText(log: FilesLog, workspaceName: string): string {
   const out = [`$ ${log.action}`, "", `Files ${what}`, `${when}${totals}`, `Snapshot ${log.sha ? shortSha(log.sha) : "unknown"}`, "", rule("files"), ""];
   for (const f of log.files) out.push(`${MARK[f.change]} ${f.path}${lines(f.added, f.removed)}`);
   if (log.ignored.length) out.push("", rule("skipped by the instance"), "", ...log.ignored);
+  if (log.skipped?.length) out.push("", rule("left on the agent: not a usable name here"), "", ...log.skipped.map((p) => JSON.stringify(p)));
   out.push("");
   return out.join("\n");
 }

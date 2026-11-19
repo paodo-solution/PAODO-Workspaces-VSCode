@@ -3,19 +3,33 @@
 import * as os from "os";
 import * as vscode from "vscode";
 import type { FileEntry } from "./client";
+import { fold, isLocalOnly, isLocalOnlyName, pathProblem } from "./portablePath";
+
+export { isLocalOnly };
 
 const fs = vscode.workspace.fs;
 
 /** Every pulled workspace lives under this folder, so pull and push never touch the project around it. */
 export const PAODO_DIR = "paodo";
 
-/** Never pushed, never written by a pull and never trashed by one: they belong to this machine. */
-const LOCAL_ONLY = new Set([".git", ".vscode", ".DS_Store"]);
-export const isLocalOnly = (path: string) => path.split("/").some((part) => LOCAL_ONLY.has(part));
-
 /** `<root>/paodo/<workspace name>`, with the name used as is: check folderNameProblem first. */
 export function workspaceDir(root: vscode.Uri, workspaceName: string): vscode.Uri {
   return vscode.Uri.joinPath(root, PAODO_DIR, workspaceName);
+}
+
+// `paodo/` or `paodo/<name>` as a link would make a pull trash, and a push upload, the folder it points to.
+// Returns the first one that is a link, relative to `root`.
+export async function linkIn(root: vscode.Uri, workspaceName: string): Promise<string | undefined> {
+  for (const path of [PAODO_DIR, `${PAODO_DIR}/${workspaceName}`]) {
+    let type: vscode.FileType;
+    try {
+      type = (await fs.stat(vscode.Uri.joinPath(root, ...path.split("/")))).type;
+    } catch {
+      return undefined;
+    }
+    if (type & vscode.FileType.SymbolicLink) return path;
+  }
+  return undefined;
 }
 
 /** The path with the home folder shown as `~`. */
@@ -55,7 +69,7 @@ export async function readAll(dir: vscode.Uri, prefix = ""): Promise<FileEntry[]
   const out: FileEntry[] = [];
   for (const [name, type] of await fs.readDirectory(dir)) {
     // A link could point outside the folder, and pushing its target would leak that file to the agent.
-    if (LOCAL_ONLY.has(name) || type & vscode.FileType.SymbolicLink) continue;
+    if (isLocalOnlyName(name) || type & vscode.FileType.SymbolicLink) continue;
     const uri = vscode.Uri.joinPath(dir, name);
     const path = prefix ? `${prefix}/${name}` : name;
     if (type & vscode.FileType.Directory) out.push(...(await readAll(uri, path)));
@@ -66,7 +80,7 @@ export async function readAll(dir: vscode.Uri, prefix = ""): Promise<FileEntry[]
 
 /** The local-only entries (.git, .vscode…) at the top of `dir`, which removing the folder would take. */
 export async function localOnlyIn(dir: vscode.Uri): Promise<string[]> {
-  return (await fs.readDirectory(dir)).map(([name]) => name).filter((name) => LOCAL_ONLY.has(name) && name !== ".DS_Store");
+  return (await fs.readDirectory(dir)).map(([name]) => name).filter((name) => isLocalOnlyName(name) && fold(name) !== ".ds_store");
 }
 
 const inside = (dir: vscode.Uri, uri: vscode.Uri) =>
@@ -95,12 +109,11 @@ export async function remove(dir: vscode.Uri): Promise<void> {
 }
 
 async function replaceable(dir: vscode.Uri): Promise<string[]> {
-  return (await fs.readDirectory(dir)).map(([name]) => name).filter((name) => !LOCAL_ONLY.has(name));
+  return (await fs.readDirectory(dir)).map(([name]) => name).filter((name) => !isLocalOnlyName(name));
 }
 
-/** A path from the workspace must stay inside the folder: no absolute paths, no `..`, no empty segments. */
+/** The last guard before writing: callers filter with splitPortable, so this only trips on a missed path. */
 function assertInside(path: string) {
-  if (path.startsWith("/") || path.split("/").some((p) => p === "" || p === "." || p === "..")) {
-    throw new Error(`Refusing to write an unsafe path from the workspace: ${path}`);
-  }
+  const problem = pathProblem(path);
+  if (problem) throw new Error(`Refusing to write a path from the workspace (${problem}): ${JSON.stringify(path)}`);
 }

@@ -13,8 +13,16 @@ export type ToolDetail = { tool: string; input: Record<string, unknown>; output?
 
 /** One file a Pull brought down or a Push changed; line counts only for a pushed text file. */
 export type MovedFile = { path: string; change: "pulled" | "created" | "changed" | "deleted"; added?: number; removed?: number };
-/** A Pull or Push: what moved, when, and the snapshot the workspace was at after; `ignored` is what the instance refused. */
-export type FilesLog = { action: "pull" | "push"; at: string; sha?: string; files: MovedFile[]; ignored: string[] };
+// A Pull or Push: what moved, when, and the snapshot the workspace was at after. `ignored` is what the instance
+// refused; `skipped`, what a pull left on the agent because its name can't be written as is on every system.
+export type FilesLog = {
+  action: "pull" | "push";
+  at: string;
+  sha?: string;
+  files: MovedFile[];
+  ignored: string[];
+  skipped?: string[];
+};
 
 /** The conversation another agent opened for a delegated task (the app's `call_agent`). */
 export type Callee = { workspaceId: string; workspaceName?: string; conversationId: string };

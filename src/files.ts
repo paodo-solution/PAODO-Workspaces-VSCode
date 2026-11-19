@@ -6,6 +6,8 @@ import { compare, deletionRoots, summarize, type FileChange } from "./compare";
 import { plural, pushBreakdown, pushHeadline, type FilesLog, type MovedFile } from "./format";
 import { folderNameProblem } from "./folderName";
 import * as local from "./localCopy";
+import { fold, splitPortable } from "./portablePath";
+import type { FileEntry } from "./client";
 import type { Workspace } from "./protocol";
 import { AgentVersions, reviewChanges } from "./review";
 
@@ -15,8 +17,8 @@ const PUSH = "Push";
 const REMOVE = "Remove";
 const SHOW_CHANGES = "Show Changes";
 
-/** The local copy's folder, and how to name it, e.g. "my-project/paodo/reviewer". */
-type Location = { dir: vscode.Uri; where: string };
+/** The local copy's folder, the open folder it is in, and how to name it, e.g. "my-project/paodo/reviewer". */
+type Location = { root: vscode.Uri; dir: vscode.Uri; where: string };
 
 /** Pull and push refuse a workspace whose name cannot be a folder, instead of writing to a guessed one. */
 function refuseUnsafeName(ws: Workspace): boolean {
@@ -33,8 +35,21 @@ export function locate(ws: Workspace): Location | undefined {
   const folder = vscode.workspace.workspaceFolders?.[0];
   if (!folder) return undefined;
   const dir = local.workspaceDir(folder.uri, ws.name);
-  return { dir, where: `${folder.name}/${local.PAODO_DIR}/${ws.name}` };
+  return { root: folder.uri, dir, where: `${folder.name}/${local.PAODO_DIR}/${ws.name}` };
 }
+
+/** Pull and push refuse a local copy reached through a link, which would read or replace another folder. */
+async function refuseLink(ws: Workspace, at: Location): Promise<boolean> {
+  const link = await local.linkIn(at.root, ws.name);
+  if (!link) return false;
+  void vscode.window.showErrorMessage(
+    `${link} is a link to another folder, so PAODO won't read or replace it. Remove the link, then pull ${ws.name} again.`,
+  );
+  return true;
+}
+
+/** The agent's files a local copy can hold, without its local-only entries (.git…). */
+const portable = (files: FileEntry[]) => splitPortable(files.filter((f) => !local.isLocalOnly(f.path)));
 
 /** What a Pull or Push moved, and the sentence its notification starts with; the log adds the snapshot. */
 export type Transfer = Omit<FilesLog, "sha"> & { summary: string; warning?: boolean };
@@ -65,6 +80,7 @@ export class FileSync {
         .then((pick) => pick && vscode.commands.executeCommand("workbench.action.files.openFolder"));
       return undefined;
     }
+    if (await refuseLink(ws, at)) return undefined;
     if (await local.hasContent(at.dir)) {
       const ok = await vscode.window.showWarningMessage(
         `Replace ${at.where} with ${ws.name}'s current files?`,
@@ -73,15 +89,19 @@ export class FileSync {
       );
       if (ok !== PULL) return undefined;
     }
-    const files = (await this.client.pullFiles(ws.id)).filter((f) => !local.isLocalOnly(f.path));
+    const { kept: files, skipped } = portable(await this.client.pullFiles(ws.id));
     await local.replaceContents(at.dir, files);
     await vscode.commands.executeCommand("revealInExplorer", at.dir);
+    const left = skipped.length
+      ? ` ${plural(skipped.length, "file")} stayed on the agent: their names can't be used as they are on every system.`
+      : "";
     return {
       action: "pull",
       at: new Date().toISOString(),
       files: files.map((f) => ({ path: f.path, change: "pulled" })),
       ignored: [],
-      summary: `Pulled ${plural(files.length, "file")} from ${ws.name} into ${at.where}.`,
+      ...(skipped.length ? { skipped, warning: true } : {}),
+      summary: `Pulled ${plural(files.length, "file")} from ${ws.name} into ${at.where}.${left}`,
     };
   }
 
@@ -94,10 +114,13 @@ export class FileSync {
       void vscode.window.showErrorMessage(`There is no ${ws.name} folder to push. Pull ${ws.name} first.`);
       return undefined;
     }
+    if (await refuseLink(ws, at)) return undefined;
     await local.saveOpen(at.dir);
-    const [all, mine] = await Promise.all([this.client.pullFiles(ws.id), local.readAll(at.dir)]);
-    // Local-only entries are ignored on both sides, so a push never deletes the agent's own copies of them.
-    const theirs = all.filter((f) => !local.isLocalOnly(f.path));
+    const [all, read] = await Promise.all([this.client.pullFiles(ws.id), local.readAll(at.dir)]);
+    // What a pull leaves on the agent is ignored on both sides, so a push never deletes or overwrites it there.
+    const { kept: theirs, skipped: onAgent } = portable(all);
+    const left = new Set(onAgent.map(fold));
+    const mine = read.filter((f) => !left.has(fold(f.path)));
     const changes = compare(theirs, mine);
     const kept = await local.localOnlyIn(at.dir);
     const takes = kept.length ? `, including its ${kept.join(" and ")}` : "";
@@ -132,7 +155,7 @@ export class FileSync {
     const pushed = { action: "push" as const, at: new Date().toISOString(), files: landed.map(changed), ignored };
 
     // The instance confirmed every call; the local copy goes only once a fresh pull shows the same files.
-    const after = (await this.client.pullFiles(ws.id)).filter((f) => !local.isLocalOnly(f.path));
+    const after = portable(await this.client.pullFiles(ws.id)).kept;
     const skipped = ignored.length ? ` The instance skipped ${plural(ignored.length, "path")} it never stores.` : "";
     if (compare(after, mine.filter((f) => !refused(ignored, f.path))).length) {
       const text = `Pushed to ${ws.name}, but its files don't match ${at.where} yet, so the folder was kept. Pull or Push again.${skipped}`;

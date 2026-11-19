@@ -438,7 +438,7 @@ export class ChatController implements vscode.Disposable {
     await this.pushState();
     const fresh = !working && !this.isWorking(ws.id) && this.snapshot?.workspaceId === ws.id;
     const sha = fresh ? this.snapshot?.sha : undefined;
-    this.addLine(ws.id, { action: moved.action, at: moved.at, files: moved.files, ignored: moved.ignored, ...(sha ? { sha } : {}) });
+    this.addLine(ws.id, { action: moved.action, at: moved.at, files: moved.files, ignored: moved.ignored, ...(moved.skipped ? { skipped: moved.skipped } : {}), ...(sha ? { sha } : {}) });
     await this.pushState();
     const text = `${moved.summary}${sha ? ` Snapshot ${shortSha(sha)}.` : ""}`;
     const show = moved.warning ? vscode.window.showWarningMessage : vscode.window.showInformationMessage;
