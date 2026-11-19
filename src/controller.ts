@@ -7,6 +7,7 @@ import type { Auth, FilesLog, FromWebview, Message, Conversation, StreamEvent, T
 import { shortSha } from "./format";
 import { toolLogKey, type ToolLogs } from "./toolLog";
 import { applyStreamEvent } from "./transcript";
+import { errorDetail, errorMessage } from "./networkError";
 
 const WORKSPACE_KEY = "paodo.workspaceId";
 const SHOW_LOG = "Show Log";
@@ -152,8 +153,8 @@ export class ChatController implements vscode.Disposable {
       await this.pushState();
     } catch (err) {
       if (err instanceof SignInCancelled) return void (await this.pushState().catch(() => undefined));
-      this.log.error(`Action "${msg.type}" failed`, err);
-      void vscode.window.showErrorMessage(`PAODO: ${err instanceof Error ? err.message : String(err)}`);
+      this.log.error(`Action "${msg.type}" failed: ${errorDetail(err)}`, err);
+      void vscode.window.showErrorMessage(`PAODO: ${errorMessage(err)}`);
       // Resync the views, e.g. so a failed sign-in does not leave "Signing in…" on screen.
       await this.pushState().catch(() => undefined);
     }
