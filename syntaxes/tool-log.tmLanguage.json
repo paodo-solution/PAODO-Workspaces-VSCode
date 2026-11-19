@@ -1,0 +1,4 @@
+{
+  "scopeName": "text.log.paodo-tool",
+  "patterns": [{ "include": "text.log" }]
+}

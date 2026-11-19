@@ -1,0 +1,108 @@
+{
+  "name": "paodo-workspaces-vscode",
+  "displayName": "PAODO Workspaces",
+  "description": "Chat with your PAODO workspace agents from VS Code.",
+  "publisher": "paodo",
+  "version": "0.0.1",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "AI",
+    "Chat"
+  ],
+  "keywords": [
+    "paodo",
+    "agents",
+    "ai",
+    "chat",
+    "workspaces"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onWebviewPanel:paodo.chatPanel"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "paodo.open",
+        "title": "Open Chat",
+        "category": "PAODO",
+        "icon": {
+          "light": "media/paodo-toolbar-light.svg",
+          "dark": "media/paodo-toolbar-dark.svg"
+        }
+      },
+      {
+        "command": "paodo.newConversation",
+        "title": "New Conversation",
+        "category": "PAODO",
+        "icon": "$(add)"
+      },
+      {
+        "command": "paodo.signOut",
+        "title": "Sign Out",
+        "category": "PAODO"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "paodo.open",
+          "when": "activeWebviewPanelId != 'paodo.chatPanel'",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "paodo.newConversation",
+          "when": "paodo.signedIn"
+        },
+        {
+          "command": "paodo.signOut",
+          "when": "paodo.signedIn"
+        }
+      ]
+    },
+    "languages": [
+      {
+        "id": "paodo-tool-log",
+        "aliases": [
+          "PAODO Tool Log"
+        ]
+      }
+    ],
+    "grammars": [
+      {
+        "language": "paodo-tool-log",
+        "scopeName": "text.log.paodo-tool",
+        "path": "./syntaxes/tool-log.tmLanguage.json"
+      }
+    ],
+    "configurationDefaults": {
+      "[paodo-tool-log]": {
+        "editor.wordWrap": "on",
+        "editor.wrappingIndent": "same"
+      }
+    }
+  },
+  "scripts": {
+    "check": "tsc -p . && tsc -p src/webview",
+    "compile": "npm run check && node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "package": "npm run check && node esbuild.mjs --production",
+    "vscode:prepublish": "npm run package",
+    "test": "node esbuild.mjs --tests && node --test \"out/test/*.test.js\""
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "@types/vscode": "1.95.0",
+    "@vscode/codicons": "^0.0.46-24",
+    "diff": "^9.0.0",
+    "esbuild": "^0.25.0",
+    "tar-stream": "^3.2.2",
+    "typescript": "^5.6.0"
+  }
+}

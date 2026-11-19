@@ -1,0 +1,454 @@
+/* Follows the VS Code theme, except buttons and focus borders (the PAODO purple) and the token line (the app's colours). */
+
+/* PAODO accent. High-contrast themes keep VS Code's own colours (no override below). */
+:root {
+  --paodo-accent: var(--vscode-button-background);
+  --paodo-accent-hover: var(--vscode-button-hoverBackground);
+  --paodo-accent-fg: var(--vscode-button-foreground);
+  --paodo-focus: var(--vscode-focusBorder);
+}
+body.vscode-light,
+body.vscode-dark {
+  --paodo-accent: #3b1f6e;
+  --paodo-accent-hover: #6d4ab5;
+  --paodo-accent-fg: #ffffff;
+  --paodo-focus: #6d4ab5;
+}
+/* The user's message: a faint PAODO-purple wash with a purple rule on its left. High-contrast themes keep VS Code's
+   colours: their focus border for the rule, and no wash. */
+body { --paodo-user-rule: var(--vscode-focusBorder); --paodo-user-wash: transparent; }
+body.vscode-light { --paodo-user-rule: #6d4ab5; --paodo-user-wash: color-mix(in srgb, #6d4ab5 8%, var(--vscode-editor-background)); }
+body.vscode-dark { --paodo-user-rule: #6d4ab5; --paodo-user-wash: color-mix(in srgb, #6d4ab5 18%, var(--vscode-editor-background)); }
+
+/* Token line: the app's green (--color-select) and red (--color-danger); on dark themes, its console red and a
+   lighter green, to stay readable. */
+:root {
+  --paodo-tokens-in: var(--vscode-charts-green);
+  --paodo-tokens-out: var(--vscode-charts-red);
+}
+body.vscode-light {
+  --paodo-tokens-in: #1f8a5b;
+  --paodo-tokens-out: #c0392b;
+}
+body.vscode-dark {
+  --paodo-tokens-in: #4cc38a;
+  --paodo-tokens-out: #ff6b5b;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #app { height: 100%; margin: 0; padding: 0; }
+
+body {
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  background: transparent;
+}
+
+button, select, input, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+:is(.icon-btn, .pill, .ctx-btn, .send, button.primary):focus-visible { outline: 1px solid var(--paodo-focus); outline-offset: 1px; }
+
+/* Read by screen readers, not shown. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.muted { color: var(--vscode-descriptionForeground); }
+.small { font-size: 0.9em; }
+.pad { padding: 8px 12px; }
+.nowrap { white-space: nowrap; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.spacer { flex: 1; }
+
+button.primary {
+  border: none;
+  border-radius: 4px;
+  padding: 6px 12px;
+  cursor: pointer;
+  background: var(--paodo-accent);
+  color: var(--paodo-accent-fg);
+}
+button.primary:hover { background: var(--paodo-accent-hover); }
+button:disabled { opacity: 0.5; cursor: default; }
+.text-btn { background: none; border: 0; padding: 0; color: var(--vscode-textLink-foreground); cursor: pointer; }
+.text-btn:hover { text-decoration: underline; }
+.text-btn:focus-visible { outline: 1px solid var(--paodo-focus); outline-offset: 1px; }
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+}
+.icon-btn:hover, .icon-btn.active { background: var(--vscode-toolbar-hoverBackground); }
+#openAppBtn .codicon { font-size: 13px; }
+
+.hero-logo { width: 56px; height: 56px; border-radius: 12px; }
+
+/* ------------------------------------------------------------------ login */
+
+.login {
+  height: 100%;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+}
+/* Same brand type as the PAODO Workspaces app header (globals.css --font-sans, semibold, -0.01em). */
+.wordmark {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-size: 1.15em; /* 15px at VS Code's default 13px, and it follows the user's font size */
+  line-height: 1;
+}
+.login .wordmark { font-size: 1.4em; }
+.login form { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 340px; margin-top: 8px; }
+.login input {
+  padding: 6px 8px;
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, transparent));
+  border-radius: 4px;
+  outline: none;
+}
+.login input:focus { border-color: var(--paodo-focus); }
+.login p { max-width: 340px; margin: 0; }
+
+/* ------------------------------------------------------------------ chat layout */
+
+.chat { display: flex; flex-direction: column; height: 100%; position: relative; }
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 41px; /* 40px of content plus the 1px border, as in Claude Code's header */
+  padding: 0 10px 0 12px;
+  border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, transparent));
+}
+.title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.title > :first-child { font-weight: 600; }
+.summary { font-size: 0.9em; }
+.conversation-id { font-family: var(--vscode-editor-font-family); font-size: 0.95em; color: var(--vscode-foreground); }
+.title .agent-name { font-weight: 600; }
+.title .sep { margin: 0 6px; color: var(--vscode-descriptionForeground); font-weight: 400; }
+.title .agent-name ~ .conversation-id, .title .agent-name ~ .muted { font-weight: 400; color: var(--vscode-descriptionForeground); }
+
+/* ------------------------------------------------------------------ menus */
+
+.menu {
+  position: absolute;
+  z-index: 10;
+  padding: 4px;
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border, transparent));
+  border-radius: 6px;
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.35));
+}
+.menu.history { top: 38px; right: 8px; width: min(360px, calc(100% - 16px)); }
+.menu.workspaces { bottom: calc(100% - 4px); left: 16px; width: min(320px, calc(100% - 16px)); }
+.menu-list { max-height: 50vh; overflow-y: auto; }
+.menu-header { padding: 4px 8px 6px; }
+.menu-sep { height: 1px; margin: 4px 0; background: var(--vscode-menu-separatorBackground, var(--vscode-widget-border)); }
+
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  text-align: left;
+}
+.menu-item:hover { background: var(--vscode-list-hoverBackground); }
+.menu-item:focus-visible { outline: 1px solid var(--paodo-focus); outline-offset: -1px; }
+.menu-item.current { background: var(--vscode-list-inactiveSelectionBackground); }
+.menu-item.conversation { flex-direction: column; align-items: stretch; gap: 2px; }
+.menu-item .row { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+.menu-item .name { font-weight: 500; }
+
+/* Running conversation: a small glowing LED. On the history button it is a corner badge. */
+.led {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 7px 1px 0;
+  border-radius: 50%;
+  vertical-align: middle;
+  background: var(--vscode-charts-green, #3fb950);
+  box-shadow: 0 0 5px var(--vscode-charts-green, #3fb950);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+/* An idle conversation in the list keeps the LED's place, so every id stays aligned. */
+.led.off { visibility: hidden; animation: none; }
+.icon-btn { position: relative; }
+.led.badge { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; margin: 0; }
+
+/* ------------------------------------------------------------------ welcome */
+
+.log { flex: 1; overflow-y: auto; padding: 8px 16px 16px; }
+#msgs:has(.welcome) { height: 100%; }
+
+.welcome { height: 100%; display: flex; flex-direction: column; align-items: center; }
+.brand { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+.brand img { width: 22px; height: 22px; border-radius: 6px; }
+/* Centred on the whole panel, not just the area above the message box, so it lines up with Claude Code's. */
+.welcome-center {
+  position: absolute;
+  top: calc(50% - 58px);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  max-width: 340px;
+}
+.welcome-center .hero-logo { margin-bottom: 8px; }
+.welcome-title { font-weight: 600; font-size: 1.15em; }
+
+/* ------------------------------------------------------------------ messages */
+
+/* Turns breathe: a clear gap before each user message, a tight one between the parts of a reply. */
+.msg { margin: 8px 0; line-height: 1.5; }
+#msgs > :first-child .msg.user { margin-top: 4px; }
+/* As editor assistants do: the user's turn is a full-width block marked in PAODO purple, and the agent's reply is
+   plain full-width prose, so code and long answers get the whole width. */
+.msg.user {
+  margin: 26px 0 10px;
+  padding: 8px 12px;
+  border-left: 2px solid var(--paodo-user-rule);
+  border-radius: 0 6px 6px 0;
+  background: var(--paodo-user-wash);
+  overflow-wrap: anywhere;
+}
+.msg.assistant > .text { overflow-wrap: anywhere; }
+/* One rhythm for a reply: its blocks (steps, token line, prose, notices) sit exactly 10px apart, and the reply
+   starts 10px under the user's message (whose bottom margin it is). Margins stay out of it, so none collapse. */
+.msg.assistant { display: flex; flex-direction: column; gap: 10px; margin: 0 0 8px; }
+.msg.assistant > :is(.steps, .usage, .text, .notice) { margin: 0; }
+.msg p { margin: 0 0 8px; }
+.msg p:last-child { margin-bottom: 0; }
+.msg ul, .msg ol { margin: 0 0 8px; padding-left: 20px; }
+.msg ul:last-child, .msg ol:last-child { margin-bottom: 0; }
+.msg code {
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+  background: var(--vscode-textCodeBlock-background);
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+.msg pre {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  overflow-x: auto;
+  background: var(--vscode-textCodeBlock-background);
+  border-radius: 4px;
+}
+.msg pre code { padding: 0; background: none; }
+
+.tool { margin: 4px 0 8px; font-size: 0.95em; }
+.tool summary { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; color: var(--vscode-descriptionForeground); }
+.tool summary::-webkit-details-marker { display: none; }
+.tool summary:hover { color: var(--vscode-foreground); }
+.tool strong { color: var(--vscode-foreground); font-weight: 600; }
+.tool-input { font-family: var(--vscode-editor-font-family); }
+.tool pre { margin: 4px 0 0 13px; font-family: var(--vscode-editor-font-family); white-space: pre-wrap; }
+
+/* A tool call's dot, in the PAODO purple: it pulses while the call runs and stays lit once done. Centred on the
+   reasoning chevron's axis (3.5px), with the name starting at 13px like "Reasoning". */
+.dot.tool-dot.running, .dot.tool-dot.done { background: var(--paodo-focus); }
+.dot.tool-dot.error { background: var(--vscode-errorForeground); }
+.tool-line { display: flex; align-items: center; gap: 6px; color: var(--vscode-descriptionForeground); min-width: 0; }
+/* One line per call: the label never wraps, and a long argument is cut with an ellipsis instead. */
+.tool-line strong { flex: none; white-space: nowrap; }
+.tool-line .tool-input { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The small code button that opens a call's input and output: quiet until hovered or focused. */
+.tool-log {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 3px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--vscode-descriptionForeground);
+  opacity: 0.6;
+  cursor: pointer;
+}
+.tool-log:hover, .tool-log:focus-visible { opacity: 1; color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground); }
+.tool-log:focus-visible { outline: 1px solid var(--paodo-focus); }
+.tool-log i.codicon { font-size: 13px; }
+.tool .callee, .msg > .callee { display: block; margin: 2px 0 0; font-family: var(--vscode-editor-font-family); font-size: 0.95em; }
+
+/* The app's other conversation steps: reasoning, notices and an agent loop's token line. */
+/* Reasoning: one quiet line when closed; open, its text is indented to line up with the tool names. */
+.reasoning { margin: 6px 0; font-size: 0.92em; color: var(--vscode-descriptionForeground); }
+.reasoning summary { display: flex; width: fit-content; align-items: center; gap: 2px; cursor: pointer; list-style: none; user-select: none; }
+.reasoning summary::-webkit-details-marker { display: none; }
+.reasoning summary:hover, .reasoning summary:hover .reasoning-label { color: var(--vscode-foreground); }
+/* One axis with the tool dots (3.5px): the chevron's ink and the rail are centred on it, and every label starts at 13px. */
+.reasoning summary .codicon { flex: none; margin-left: -3px; font-size: 14px; transition: transform 0.12s ease; }
+.reasoning[open] summary .codicon { transform: rotate(90deg); }
+.reasoning-label { flex: none; font-weight: 600; }
+.reasoning-body { margin: 4px 0 2px; padding-left: 13px; line-height: 1.55; }
+
+/* The agent's work: reasoning and tool calls in one quiet column, so the reply's prose stands out. */
+/* Inside the steps, 6px between lines: tight enough to read as one column. */
+.steps { display: flex; flex-direction: column; gap: 6px; font-size: 0.9em; }
+.steps > .tool, .steps > .reasoning { margin: 0; font-size: 1em; }
+.steps .tool strong, .steps .reasoning-label { font-weight: 500; color: var(--vscode-descriptionForeground); }
+.steps .tool-input { opacity: 0.8; }
+.reasoning-body p:last-child { margin-bottom: 0; }
+.notice { margin: 6px 0; font-family: var(--vscode-editor-font-family); font-size: 0.95em; color: var(--vscode-descriptionForeground); }
+.notice.error { color: var(--vscode-errorForeground); }
+.usage { display: flex; gap: 10px; margin: 6px 0; font-size: 0.8em; opacity: 0.8; user-select: none; }
+.usage .in { color: var(--paodo-tokens-in); }
+.usage .cached { color: var(--vscode-descriptionForeground); }
+.usage .out { color: var(--paodo-tokens-out); }
+
+/* Status dots: tool calls (running/done/error) and workspaces (idle/running/stopped). */
+.dot { flex: none; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--vscode-descriptionForeground); }
+.dot.done { background: var(--vscode-charts-green, #3fb950); }
+.dot.error { background: var(--vscode-errorForeground); }
+.dot.running { background: var(--vscode-charts-yellow, #d29922); animation: pulse 1.2s ease-in-out infinite; }
+.dot.live {
+  background: var(--vscode-charts-green, #3fb950);
+  box-shadow: 0 0 5px var(--vscode-charts-green, #3fb950);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.working { display: flex; align-items: center; gap: 8px; color: var(--vscode-descriptionForeground); margin: 8px 0; }
+.spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--vscode-descriptionForeground);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+/* ------------------------------------------------------------------ composer */
+
+.composer { position: relative; padding: 8px 16px 15px; }
+.composer-box {
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, transparent));
+  border-radius: 8px;
+}
+.composer-box:focus-within { border-color: var(--paodo-focus); }
+.composer textarea {
+  display: block;
+  width: 100%;
+  resize: none;
+  padding: 11px 14px;
+  background: none;
+  color: var(--vscode-input-foreground);
+  border: none;
+  outline: none;
+  line-height: 18px;
+}
+.composer textarea::placeholder { color: var(--vscode-input-placeholderForeground); }
+.composer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 8px;
+  border-top: 1px solid var(--vscode-input-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.25)));
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 70%;
+  padding: 2px 6px 2px 8px;
+  background: var(--vscode-toolbar-hoverBackground);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.9em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.pill:hover { background: var(--vscode-toolbar-activeBackground, var(--vscode-list-hoverBackground)); }
+.pill .codicon { font-size: 12px; opacity: 0.8; }
+
+.send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  background: var(--paodo-accent);
+  color: var(--paodo-accent-fg);
+}
+.send:hover:not(:disabled) { background: var(--paodo-accent-hover); }
+.send.stop { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
+.send.stop:hover { background: var(--vscode-button-secondaryHoverBackground); }
+
+/* ------------------------------------------------------------------ local copy: pull and push */
+
+.context-bar { display: flex; justify-content: flex-end; gap: 4px; padding: 0 0 6px; font-size: 0.9em; }
+.ctx-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  background: none;
+  border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ctx-btn:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); border-color: var(--paodo-focus); }
+.ctx-btn .codicon { font-size: 14px; }
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 4px;
+  font-size: 0.9em;
+  color: var(--vscode-descriptionForeground);
+  width: 100%;
+}
+.divider::before, .divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--vscode-widget-border, rgba(128, 128, 128, 0.3));
+}
+.divider .codicon { color: var(--paodo-focus); font-size: 14px; }
+.welcome-center .divider { margin-top: 18px; }
+
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { 50% { opacity: 0.35; } }
+
+/* Users who asked their OS for less motion get still LEDs and spinners. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

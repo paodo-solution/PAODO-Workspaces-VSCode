@@ -1,0 +1,11 @@
+<svg width="16" height="16" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+  <!-- Monochrome PAODO mark for the editor toolbar (dark themes): the logo's triangle and nodes, no background. -->
+  <g stroke="#C5C5C5" stroke-width="28" stroke-linejoin="round" fill="none">
+    <path d="M305.54 216.26 L94.46 320.86 L230.74 79.14 Z"/>
+  </g>
+  <g fill="#C5C5C5">
+    <circle cx="305.54" cy="216.26" r="46"/>
+    <circle cx="94.46" cy="320.86" r="46"/>
+    <circle cx="230.74" cy="79.14" r="46"/>
+  </g>
+</svg>

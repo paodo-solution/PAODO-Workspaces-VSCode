@@ -1,0 +1,12 @@
+# Ship only what the extension runs: the bundles, media and the manifest files vsce adds itself.
+# Everything else (sources, notes for contributors and agents, design docs, tests, maps) stays out.
+**
+!out/extension.js
+!out/webview/chat.js
+!out/webview/codicon.css
+!out/webview/codicon.ttf
+!media/**
+!syntaxes/**
+!package.json
+!README.md
+!LICENSE

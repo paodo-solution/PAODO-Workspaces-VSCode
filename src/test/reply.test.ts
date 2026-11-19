@@ -1,0 +1,108 @@
+// Folding the app's run events into the agent's reply, as the app's chat does, then into a message list.
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import type { Message, StreamEvent } from "../protocol";
+import { ReplyBuilder } from "../client/reply";
+import { applyStreamEvent } from "../transcript";
+
+function run(events: object[]): { messages: Message[]; ended: boolean } {
+  const messages: Message[] = [];
+  const builder = new ReplyBuilder("r1", (e: StreamEvent) => applyStreamEvent(messages, e));
+  for (const e of events) builder.feed(JSON.stringify(e));
+  return { messages, ended: builder.ended };
+}
+
+test("streams prose, turns prose before a tool call into reasoning, and pairs results by call id", () => {
+  const { messages, ended } = run([
+    { type: "reasoning", content: "Hmm" },
+    { type: "reasoning", content: "." },
+    { type: "token", content: "Let me " },
+    { type: "token", content: "look." },
+    { type: "tool_start", name: "file_read", id: "a", args: { file_path: "a.ts" } },
+    { type: "tool_start", name: "file_read", id: "b", args: { file_path: "b.ts" } },
+    { type: "tool_result", name: "file_read", id: "b", result: "…" },
+    { type: "paced", provider: "x", model: "y", waitMs: 10, queueDepth: 0 },
+    { type: "token", content: "Done." },
+  ]);
+  assert.equal(ended, false);
+  assert.deepEqual(messages, [
+    {
+      id: "r1",
+      role: "assistant",
+      parts: [
+        { kind: "reasoning", text: "Hmm." },
+        { kind: "reasoning", text: "Let me look." },
+        { kind: "tool", name: "Reading file", input: "a.ts", status: "running", detail: { tool: "file_read", input: { file_path: "a.ts" } } },
+        {
+          kind: "tool",
+          name: "Reading file",
+          input: "b.ts",
+          status: "done",
+          detail: { tool: "file_read", input: { file_path: "b.ts" }, output: "…" },
+        },
+        { kind: "text", text: "Done." },
+      ],
+    },
+  ]);
+});
+
+test("links a delegated task's conversation, and closes open calls when the run ends", () => {
+  const meta = { workspaceId: "w2", workspaceName: "tester", conversationId: "c9" };
+  const { messages, ended } = run([
+    { type: "tool_start", name: "call_agent", args: { workspace: "tester" } },
+    { type: "tool_link", name: "call_agent", meta },
+    { type: "tool_start", name: "execute_command", args: { command: "npm test" } },
+    { type: "error", code: "CANCELLED", message: "Stopped by the user." },
+    { type: "limit_reached" },
+    { type: "done" },
+  ]);
+  assert.equal(ended, true);
+  assert.deepEqual(messages[0].parts, [
+    {
+      kind: "tool",
+      name: "call agent",
+      input: "→ tester",
+      status: "done",
+      detail: { tool: "call_agent", input: { workspace: "tester" } },
+      callee: meta,
+    },
+    { kind: "tool", name: "Running command", input: "npm test", status: "done", detail: { tool: "execute_command", input: { command: "npm test" } } },
+    { kind: "notice", tone: "error", text: "Stopped by the user." },
+    { kind: "notice", tone: "limit", text: "Iteration limit reached — response may be incomplete." },
+  ]);
+});
+
+test("shows the loop's token totals once, just before the final answer", () => {
+  const usage = (input: number, cached: number, output: number, extra: object) => ({
+    type: "turn_usage",
+    turnId: "t",
+    inputTokensTotal: input,
+    inputTokensCacheRead: cached,
+    outputTokensTotal: output,
+    outputTokensReasoning: 0,
+    inputTokensCacheWrite: 0,
+    ...extra,
+  });
+  const { messages } = run([
+    { type: "tool_start", name: "glob", id: "a", args: { pattern: "*.ts" } },
+    { type: "tool_result", name: "glob", id: "a", result: "" },
+    usage(1000, 0, 20, { toolCalls: [{ name: "glob", args: {}, output: "", status: "success" }] }),
+    { type: "token", content: "All good." },
+    usage(1500, 900, 30, { toolCalls: [], outputText: "All good." }),
+    { type: "done" },
+  ]);
+  assert.deepEqual(messages[0].parts, [
+    { kind: "tool", name: "Searching files", input: "*.ts", status: "done", detail: { tool: "glob", input: { pattern: "*.ts" }, output: "" } },
+    { kind: "usage", input: 2500, cacheRead: 900, output: 50 },
+    { kind: "text", text: "All good." },
+  ]);
+});
+
+test("skips a malformed frame or an event this version does not know", () => {
+  const messages: Message[] = [];
+  const builder = new ReplyBuilder("r1", (e) => applyStreamEvent(messages, e));
+  builder.feed("not json");
+  builder.feed(JSON.stringify({ type: "something_new" }));
+  builder.feed(JSON.stringify({ type: "tool_result", name: "glob", result: "" }));
+  assert.deepEqual(messages, [{ id: "r1", role: "assistant", parts: [] }]);
+});

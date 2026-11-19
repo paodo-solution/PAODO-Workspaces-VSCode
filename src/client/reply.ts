@@ -1,0 +1,145 @@
+// Turns the app's run events (the `data:` frames of `POST /api/workspaces/{id}/chat`) into the agent's reply as
+// stream events, the way the app's chat folds them: prose, reasoning, tool calls and notices, in order.
+import type { Callee, Message, Part, StreamEvent } from "../protocol";
+import { LIMIT_NOTICE } from "./data";
+import { toolLabel, toolSummary } from "./tools";
+
+type Tool = Extract<Part, { kind: "tool" }>;
+/** An open tool call, as the app pairs its result: by the provider's call id, else by tool name. */
+type OpenCall = { index: number; name: string; id?: string };
+
+const calleeOf = (meta: unknown): Callee | undefined => {
+  const m = meta as { workspaceId?: unknown; workspaceName?: unknown; conversationId?: unknown } | null;
+  if (!m || typeof m.workspaceId !== "string" || typeof m.conversationId !== "string") return undefined;
+  return { workspaceId: m.workspaceId, conversationId: m.conversationId, ...(typeof m.workspaceName === "string" ? { workspaceName: m.workspaceName } : {}) };
+};
+
+export class ReplyBuilder {
+  private reply: Message;
+  private open: OpenCall[] = [];
+  /** The run's token totals so far, and where its current model turn started in the reply. */
+  private usage = { input: 0, cacheRead: 0, output: 0 };
+  private turnStart = 0;
+  /** Whether the run's `done` arrived: the reply is complete. */
+  ended = false;
+
+  constructor(
+    id: string,
+    private emit: (event: StreamEvent) => void,
+  ) {
+    this.reply = { id, role: "assistant", parts: [] };
+    emit({ type: "message", message: structuredClone(this.reply) });
+  }
+
+  /** One frame's payload; a malformed frame or an event this version does not show is skipped. */
+  feed(data: string): void {
+    let e: {
+      type?: unknown;
+      content?: unknown;
+      name?: unknown;
+      id?: unknown;
+      args?: unknown;
+      meta?: unknown;
+      message?: unknown;
+      result?: unknown;
+      inputTokensTotal?: unknown;
+      inputTokensCacheRead?: unknown;
+      outputTokensTotal?: unknown;
+      outputText?: unknown;
+      toolCalls?: unknown;
+    };
+    try {
+      e = JSON.parse(data);
+    } catch {
+      return;
+    }
+    if (!e || typeof e !== "object") return;
+    const name = typeof e.name === "string" ? e.name : "";
+    const id = typeof e.id === "string" && e.id ? e.id : undefined;
+    switch (e.type) {
+      case "token":
+        return this.append("text", e.content);
+      case "reasoning":
+        return this.append("reasoning", e.content);
+      case "tool_start": {
+        // Prose written before a tool call is the agent thinking aloud: the app shows it like reasoning.
+        const last = this.last();
+        if (last?.kind === "text") this.set(this.reply.parts.length - 1, { kind: "reasoning", text: last.text });
+        const args = e.args && typeof e.args === "object" ? (e.args as Record<string, unknown>) : {};
+        const index = this.reply.parts.length;
+        this.open.push({ index, name, id });
+        const detail = { tool: name, input: args };
+        return this.set(index, { kind: "tool", name: toolLabel(name), input: toolSummary(name, args), status: "running", detail });
+      }
+      case "tool_link":
+        return this.update(name, id, { callee: calleeOf(e.meta) }, false);
+      case "tool_result": {
+        const output = typeof e.result === "string" ? e.result : undefined;
+        return this.update(name, id, { status: "done", ...(name === "call_agent" ? { callee: calleeOf(e.meta) } : {}) }, true, output);
+      }
+      case "error":
+        return this.set(this.reply.parts.length, { kind: "notice", tone: "error", text: typeof e.message === "string" ? e.message : "" });
+      case "limit_reached":
+        return this.set(this.reply.parts.length, { kind: "notice", tone: "limit", text: LIMIT_NOTICE });
+      case "turn_usage": {
+        // As in the app: totals add up over the whole loop and are shown once, before the final answer, which
+        // is the turn with prose and no tool call.
+        const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+        this.usage.input += count(e.inputTokensTotal);
+        this.usage.cacheRead += count(e.inputTokensCacheRead);
+        this.usage.output += count(e.outputTokensTotal);
+        const calls = Array.isArray(e.toolCalls) ? e.toolCalls.length : 0;
+        const final = calls === 0 && typeof e.outputText === "string" && e.outputText.trim() !== "";
+        if (final && (this.usage.input || this.usage.output)) this.insert(this.turnStart, { kind: "usage", ...this.usage });
+        this.turnStart = this.reply.parts.length;
+        return;
+      }
+      case "done":
+        // A turn that ends without its tool results (a stop) leaves no spinner running, as in the app.
+        for (const call of this.open) this.patch(call.index, { status: "done" });
+        this.open = [];
+        this.ended = true;
+        return;
+    }
+  }
+
+  private last(): Part | undefined {
+    return this.reply.parts[this.reply.parts.length - 1];
+  }
+
+  private append(kind: "text" | "reasoning", content: unknown) {
+    if (typeof content !== "string" || !content) return;
+    const last = this.last();
+    if (last?.kind === kind) this.set(this.reply.parts.length - 1, { kind, text: last.text + content });
+    else this.set(this.reply.parts.length, { kind, text: content });
+  }
+
+  private update(name: string, id: string | undefined, changes: Partial<Tool>, close: boolean, output?: string) {
+    const at = this.open.findIndex((call) => (id && call.id ? call.id === id : call.name === name));
+    if (at === -1) return;
+    const call = this.open[at];
+    if (close) this.open.splice(at, 1);
+    const defined = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)) as Partial<Tool>;
+    const part = this.reply.parts[call.index];
+    if (output !== undefined && part?.kind === "tool" && part.detail) defined.detail = { ...part.detail, output };
+    this.patch(call.index, defined);
+  }
+
+  private patch(index: number, changes: Partial<Tool>) {
+    const part = this.reply.parts[index];
+    if (part?.kind === "tool") this.set(index, { ...part, ...changes });
+  }
+
+  /** Inserts `part` at `index`, sending every part it moves down again. */
+  private insert(index: number, part: Part) {
+    const at = Math.max(0, Math.min(index, this.reply.parts.length));
+    this.reply.parts.splice(at, 0, part);
+    for (const call of this.open) if (call.index >= at) call.index++;
+    for (let i = at; i < this.reply.parts.length; i++) this.set(i, this.reply.parts[i]);
+  }
+
+  private set(index: number, part: Part) {
+    this.reply.parts[index] = part;
+    this.emit({ type: "part", messageId: this.reply.id, index, part: structuredClone(part) });
+  }
+}
