@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="media/paodo-logo.svg" alt="PAODO" width="80" height="80">
+<img src="media/paodo-logo.png" alt="PAODO" width="80" height="80">
 
 # PAODO Workspaces for VS Code
 
