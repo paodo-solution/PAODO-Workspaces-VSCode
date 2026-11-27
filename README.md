@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="media/paodo-logo.png" alt="PAODO" width="80" height="80">
-
 # PAODO Workspaces for VS Code
 
 **Chat with your PAODO agents and edit their files, without leaving VS Code.**
