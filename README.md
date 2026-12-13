@@ -4,6 +4,8 @@
 
 **Chat with your PAODO agents and edit their files, without leaving VS Code.**
 
+![Pull an agent's files, edit them, push them back, then call the agent](doc/demo.gif)
+
 [Website](https://paodo-solution.com/workspaces) ·
 [PAODO Workspaces](https://github.com/paodo-solution/PAODO-Workspaces)
 
