@@ -20,6 +20,8 @@ export class ReplyBuilder {
   /** The run's token totals so far, and where its current model turn started in the reply. */
   private usage = { input: 0, cacheRead: 0, output: 0 };
   private turnStart = 0;
+  /** The current model turn's prose, held back until the turn shows what it is: thinking aloud, or the answer. */
+  private prose = "";
   /** Whether the run's `done` arrived: the reply is complete. */
   ended = false;
 
@@ -60,13 +62,14 @@ export class ReplyBuilder {
     const id = typeof e.id === "string" && e.id ? e.id : undefined;
     switch (e.type) {
       case "token":
-        return this.append("text", e.content);
+        // Never drawn as it streams: a tool call after it would turn it into reasoning, and it would change style.
+        if (typeof e.content === "string") this.prose += e.content;
+        return;
       case "reasoning":
-        return this.append("reasoning", e.content);
+        return this.appendReasoning(e.content);
       case "tool_start": {
         // Prose written before a tool call is the agent thinking aloud: the app shows it like reasoning.
-        const last = this.last();
-        if (last?.kind === "text") this.set(this.reply.parts.length - 1, { kind: "reasoning", text: last.text });
+        this.flush("reasoning");
         const args = e.args && typeof e.args === "object" ? (e.args as Record<string, unknown>) : {};
         const index = this.reply.parts.length;
         this.open.push({ index, name, id });
@@ -83,8 +86,10 @@ export class ReplyBuilder {
         return this.update(name, id, { status: "done", ...(name === "call_agent" ? { callee: calleeOf(e.meta) } : {}) }, true, output);
       }
       case "error":
+        this.flush("text");
         return this.set(this.reply.parts.length, { kind: "notice", tone: "error", text: typeof e.message === "string" ? e.message : "" });
       case "limit_reached":
+        this.flush("text");
         return this.set(this.reply.parts.length, { kind: "notice", tone: "limit", text: LIMIT_NOTICE });
       case "turn_usage": {
         // As in the app: totals add up over the whole loop and are shown once, before the final answer, which
@@ -96,10 +101,12 @@ export class ReplyBuilder {
         const calls = Array.isArray(e.toolCalls) ? e.toolCalls.length : 0;
         const final = calls === 0 && typeof e.outputText === "string" && e.outputText.trim() !== "";
         if (final && (this.usage.input || this.usage.output)) this.insert(this.turnStart, { kind: "usage", ...this.usage });
+        this.flush(calls ? "reasoning" : "text");
         this.turnStart = this.reply.parts.length;
         return;
       }
       case "done":
+        this.flush("text");
         // A turn that ends without its tool results (a stop) leaves no spinner running, as in the app.
         for (const call of this.open) this.patch(call.index, { status: "done" });
         this.open = [];
@@ -112,11 +119,18 @@ export class ReplyBuilder {
     return this.reply.parts[this.reply.parts.length - 1];
   }
 
-  private append(kind: "text" | "reasoning", content: unknown) {
+  /** Shows the held prose as a part of its own, as a reloaded transcript has it, once the turn has said what it is. */
+  private flush(kind: "text" | "reasoning") {
+    const text = this.prose;
+    this.prose = "";
+    if (text.trim()) this.set(this.reply.parts.length, { kind, text });
+  }
+
+  private appendReasoning(content: unknown) {
     if (typeof content !== "string" || !content) return;
     const last = this.last();
-    if (last?.kind === kind) this.set(this.reply.parts.length - 1, { kind, text: last.text + content });
-    else this.set(this.reply.parts.length, { kind, text: content });
+    if (last?.kind === "reasoning") this.set(this.reply.parts.length - 1, { kind: "reasoning", text: last.text + content });
+    else this.set(this.reply.parts.length, { kind: "reasoning", text: content });
   }
 
   private update(name: string, id: string | undefined, changes: Partial<Tool>, close: boolean, output?: string) {

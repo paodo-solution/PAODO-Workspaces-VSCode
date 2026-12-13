@@ -12,7 +12,7 @@ function run(events: object[]): { messages: Message[]; ended: boolean } {
   return { messages, ended: builder.ended };
 }
 
-test("streams prose, turns prose before a tool call into reasoning, and pairs results by call id", () => {
+test("holds prose back until its turn ends: reasoning before a tool call, else the answer; results paired by call id", () => {
   const { messages, ended } = run([
     { type: "reasoning", content: "Hmm" },
     { type: "reasoning", content: "." },
@@ -25,25 +25,37 @@ test("streams prose, turns prose before a tool call into reasoning, and pairs re
     { type: "token", content: "Done." },
   ]);
   assert.equal(ended, false);
+  const read = (file: string, output?: string) => ({
+    kind: "tool",
+    name: "Reading file",
+    input: file,
+    status: output === undefined ? "running" : "done",
+    detail: { tool: "file_read", input: { file_path: file }, ...(output === undefined ? {} : { output }) },
+  });
+  // "Done." has no turn end yet: it is not shown.
   assert.deepEqual(messages, [
     {
       id: "r1",
       role: "assistant",
-      parts: [
-        { kind: "reasoning", text: "Hmm." },
-        { kind: "reasoning", text: "Let me look." },
-        { kind: "tool", name: "Reading file", input: "a.ts", status: "running", detail: { tool: "file_read", input: { file_path: "a.ts" } } },
-        {
-          kind: "tool",
-          name: "Reading file",
-          input: "b.ts",
-          status: "done",
-          detail: { tool: "file_read", input: { file_path: "b.ts" }, output: "…" },
-        },
-        { kind: "text", text: "Done." },
-      ],
+      parts: [{ kind: "reasoning", text: "Hmm." }, { kind: "reasoning", text: "Let me look." }, read("a.ts"), read("b.ts", "…")],
     },
   ]);
+});
+
+test("never shows prose as text before it turns into reasoning, and shows the answer once its turn ends", () => {
+  const shown: StreamEvent[] = [];
+  const builder = new ReplyBuilder("r1", (e) => shown.push(e));
+  const feed = (e: object) => builder.feed(JSON.stringify(e));
+  feed({ type: "token", content: "Let me check." });
+  assert.equal(shown.length, 1, "nothing but the empty reply while the turn is open");
+  feed({ type: "tool_start", name: "glob", id: "a", args: { pattern: "*" } });
+  feed({ type: "tool_result", name: "glob", id: "a", result: "" });
+  feed({ type: "token", content: "All " });
+  feed({ type: "token", content: "good." });
+  feed({ type: "done" });
+  const parts = shown.flatMap((e) => (e.type === "part" ? [e.part] : []));
+  assert.ok(!parts.some((p) => p.kind === "text" && p.text.includes("check")), "the thinking aloud was never shown as text");
+  assert.deepEqual(parts.at(-1), { kind: "text", text: "All good." });
 });
 
 test("links a delegated task's conversation, and closes open calls when the run ends", () => {
