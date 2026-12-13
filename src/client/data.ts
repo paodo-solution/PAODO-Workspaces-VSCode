@@ -49,6 +49,7 @@ type TranscriptItem = {
   role?: unknown;
   content?: unknown;
   toolName?: unknown;
+  toolLabel?: unknown;
   toolSummary?: unknown;
   toolDone?: unknown;
   thinking?: unknown;
@@ -74,7 +75,9 @@ function partOf(item: TranscriptItem): Part | null {
       return { kind: "reasoning", text: str(item.content) };
     case "tool_start": {
       const name = str(item.toolName);
-      const part: Part = { kind: "tool", name: toolLabel(name), input: str(item.toolSummary), status: item.toolDone === false ? "running" : "done" };
+      // An older instance sends no label, as in the live reply.
+      const label = str(item.toolLabel) || toolLabel(name);
+      const part: Part = { kind: "tool", name: label, input: str(item.toolSummary), status: item.toolDone === false ? "running" : "done" };
       if (typeof item.calleeWorkspaceId === "string" && typeof item.calleeConversationId === "string") {
         part.callee = { workspaceId: item.calleeWorkspaceId, conversationId: item.calleeConversationId };
         if (typeof item.calleeWorkspaceName === "string") part.callee.workspaceName = item.calleeWorkspaceName;
