@@ -124,6 +124,21 @@ test("reads a transcript as messages: each user message starts one, the steps af
   });
 });
 
+test("labels a saved tool call as the instance did, or as before when an older instance sends no label", () => {
+  const body = {
+    running: false,
+    transcript: [
+      { role: "user", content: "Get the report" },
+      { role: "tool_start", toolName: "drive_terminal", toolLabel: "Copying from drive", toolSummary: "Docs · cp r.pdf /workspace" },
+      { role: "tool_start", toolName: "drive_terminal", toolSummary: "d1 · ls" },
+    ],
+  };
+  assert.deepEqual(conversationDetailFrom(body, "c1").messages[1].parts, [
+    { kind: "tool", name: "Copying from drive", input: "Docs · cp r.pdf /workspace", status: "done" },
+    { kind: "tool", name: "drive terminal", input: "d1 · ls", status: "done" },
+  ]);
+});
+
 test("shows the message that started a run in progress, after the saved transcript", () => {
   const body = { running: true, userInput: "Go on", transcript: [] };
   assert.deepEqual(conversationDetailFrom(body, "c1"), {

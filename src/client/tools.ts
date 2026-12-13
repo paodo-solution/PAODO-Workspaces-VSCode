@@ -1,5 +1,5 @@
-// How the app names a tool call: a label and a one-line summary of its arguments, the same on every surface.
-// Mirrors the app's lib/transcript/toolDisplay.ts; a tool it does not list falls back the same way.
+// A tool call's label and one-line summary for an instance that does not send them: newer ones describe each call.
+// Kept as such an instance shows its calls, so the chat still mirrors it; a tool it does not list falls back the same way.
 
 const LABELS: Record<string, string> = {
   file_read: "Reading file",

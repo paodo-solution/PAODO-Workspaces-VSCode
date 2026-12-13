@@ -39,6 +39,8 @@ export class ReplyBuilder {
       name?: unknown;
       id?: unknown;
       args?: unknown;
+      label?: unknown;
+      summary?: unknown;
       meta?: unknown;
       message?: unknown;
       result?: unknown;
@@ -69,7 +71,10 @@ export class ReplyBuilder {
         const index = this.reply.parts.length;
         this.open.push({ index, name, id });
         const detail = { tool: name, input: args };
-        return this.set(index, { kind: "tool", name: toolLabel(name), input: toolSummary(name, args), status: "running", detail });
+        // The instance describes the call (only it can name a drive); an older one sends nothing, so it is described here.
+        const label = typeof e.label === "string" && e.label ? e.label : toolLabel(name);
+        const input = typeof e.summary === "string" ? e.summary : toolSummary(name, args);
+        return this.set(index, { kind: "tool", name: label, input, status: "running", detail });
       }
       case "tool_link":
         return this.update(name, id, { callee: calleeOf(e.meta) }, false);

@@ -98,6 +98,23 @@ test("shows the loop's token totals once, just before the final answer", () => {
   ]);
 });
 
+test("describes a call as the instance does, even with an empty summary, and as before when it sends nothing", () => {
+  const pull = { drive_name: "d1", mode: "pull", command: "cp r.pdf /workspace" };
+  const { messages } = run([
+    { type: "tool_start", name: "drive_terminal", id: "a", args: pull, label: "Copying from drive", summary: "Docs · cp r.pdf /workspace" },
+    { type: "tool_start", name: "glob", id: "b", args: { pattern: "*.ts" }, label: "Searching files", summary: "" },
+    { type: "tool_start", name: "file_read", id: "c", args: { file_path: "a.ts" } },
+  ]);
+  assert.deepEqual(
+    messages[0].parts.map((p) => (p.kind === "tool" ? [p.name, p.input] : p.kind)),
+    [
+      ["Copying from drive", "Docs · cp r.pdf /workspace"],
+      ["Searching files", ""],
+      ["Reading file", "a.ts"],
+    ],
+  );
+});
+
 test("skips a malformed frame or an event this version does not know", () => {
   const messages: Message[] = [];
   const builder = new ReplyBuilder("r1", (e) => applyStreamEvent(messages, e));
