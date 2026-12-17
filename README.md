@@ -49,3 +49,7 @@ Press **F5**. A second VS Code window opens with the extension loaded.
 2. Enter your instance's address (for example `paodo.example.com`), then click **Authorize** in the
    browser.
 3. Pick an agent at the top of the tab, then chat, pull or push.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
