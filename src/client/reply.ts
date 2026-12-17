@@ -46,6 +46,7 @@ export class ReplyBuilder {
       meta?: unknown;
       message?: unknown;
       result?: unknown;
+      failed?: unknown;
       inputTokensTotal?: unknown;
       inputTokensCacheRead?: unknown;
       outputTokensTotal?: unknown;
@@ -83,7 +84,9 @@ export class ReplyBuilder {
         return this.update(name, id, { callee: calleeOf(e.meta) }, false);
       case "tool_result": {
         const output = typeof e.result === "string" ? e.result : undefined;
-        return this.update(name, id, { status: "done", ...(name === "call_agent" ? { callee: calleeOf(e.meta) } : {}) }, true, output);
+        // The instance flags a failed result; an older one never does, so its calls stay done.
+        const status = e.failed === true ? "error" : "done";
+        return this.update(name, id, { status, callee: calleeOf(e.meta) }, true, output);
       }
       case "error":
         this.flush("text");

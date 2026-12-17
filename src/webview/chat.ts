@@ -434,8 +434,10 @@ function partHtml(messageId: string, p: Exclude<Part, { kind: "files" }>, i: num
 
 // As the app shows a tool call: its label and argument summary, and for a delegated task the link to the other
 // agent's conversation. The code button opens the call's input and output in a tab of their own.
+const TOOL_STATUS = { running: "Running", done: "Done", error: "Failed" } as const;
+
 function toolHtml(messageId: string, p: Extract<Part, { kind: "tool" }>, i: number) {
-  const head = `<span class="dot tool-dot ${p.status}" role="img" aria-label="${p.status}"></span><strong>${esc(p.name)}</strong>${p.input ? ` <span class="tool-input ellipsis">${esc(p.input)}</span>` : ""}`;
+  const head = `<span class="dot tool-dot ${p.status}" role="img" aria-label="${TOOL_STATUS[p.status]}"></span><strong>${esc(p.name)}</strong>${p.input ? ` <span class="tool-input ellipsis">${esc(p.input)}</span>` : ""}`;
   const callee = p.callee
     ? `<button type="button" class="text-btn callee" data-workspace="${esc(p.callee.workspaceId)}" data-conversation="${esc(p.callee.conversationId)}">↳ View conversation ${esc(shortId(p.callee.conversationId))}${p.callee.workspaceName ? ` with agent ${esc(p.callee.workspaceName)}` : ""}</button>`
     : "";

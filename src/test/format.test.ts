@@ -7,13 +7,13 @@ import type { FilesLog } from "../format";
 test("prints a finished call with its input and output", () => {
   const text = toolLogText({
     kind: "tool",
-    name: "Reading file",
-    input: "a.ts",
+    name: "Running command",
+    input: "cat a.ts",
     status: "done",
-    detail: { tool: "file_read", input: { file_path: "a.ts" }, output: "line 1" },
+    detail: { tool: "execute_command", input: { command: "cat a.ts" }, output: "line 1" },
   });
-  assert.match(text, /^\$ file_read\n\n── input/);
-  assert.match(text, /── input ─+\n\nfile_path: a\.ts\n\n── output ─+\n\nline 1\n$/);
+  assert.match(text, /^\$ execute_command\n\n── input/);
+  assert.match(text, /── input ─+\n\ncommand: cat a\.ts\n\n── output ─+\n\nline 1\n$/);
 });
 
 test("prints arguments as written, a multi-line one indented under its name", () => {
@@ -26,7 +26,7 @@ test("prints arguments as written, a multi-line one indented under its name", ()
 test("says when a call is still running, or gave nothing back", () => {
   const running = toolLogText({ kind: "tool", name: "Running command", input: "", status: "running", detail: { tool: "execute_command", input: {} } });
   assert.match(running, /\(still running\)/);
-  const empty = toolLogText({ kind: "tool", name: "glob", input: "", status: "done", detail: { tool: "glob", input: {}, output: "" } });
+  const empty = toolLogText({ kind: "tool", name: "Running command", input: "", status: "done", detail: { tool: "execute_command", input: {}, output: "" } });
   assert.match(empty, /\(empty\)/);
 });
 
