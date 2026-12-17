@@ -3,7 +3,7 @@
   "displayName": "PAODO Workspaces",
   "description": "Chat with your PAODO workspace agents from VS Code.",
   "publisher": "paodo",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
   "license": "UNLICENSED",
   "repository": {

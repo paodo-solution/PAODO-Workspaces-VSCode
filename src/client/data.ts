@@ -52,6 +52,7 @@ type TranscriptItem = {
   toolLabel?: unknown;
   toolSummary?: unknown;
   toolDone?: unknown;
+  toolFailed?: unknown;
   thinking?: unknown;
   inputTokensTotal?: unknown;
   inputTokensCacheRead?: unknown;
@@ -77,7 +78,7 @@ function partOf(item: TranscriptItem): Part | null {
       const name = str(item.toolName);
       // An older instance sends no label, as in the live reply.
       const label = str(item.toolLabel) || toolLabel(name);
-      const part: Part = { kind: "tool", name: label, input: str(item.toolSummary), status: item.toolDone === false ? "running" : "done" };
+      const part: Part = { kind: "tool", name: label, input: str(item.toolSummary), status: item.toolFailed === true ? "error" : item.toolDone === false ? "running" : "done" };
       if (typeof item.calleeWorkspaceId === "string" && typeof item.calleeConversationId === "string") {
         part.callee = { workspaceId: item.calleeWorkspaceId, conversationId: item.calleeConversationId };
         if (typeof item.calleeWorkspaceName === "string") part.callee.workspaceName = item.calleeWorkspaceName;

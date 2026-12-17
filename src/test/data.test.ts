@@ -139,6 +139,21 @@ test("labels a saved tool call as the instance did, or as before when an older i
   ]);
 });
 
+test("shows a saved call as failed when the instance flagged it, and as before when it did not", () => {
+  const body = {
+    running: false,
+    transcript: [
+      { role: "user", content: "Read it" },
+      { role: "tool_start", toolName: "execute_command", toolLabel: "Running command", toolSummary: "cat missing", toolDone: true, toolFailed: true },
+      { role: "tool_start", toolName: "execute_command", toolLabel: "Running command", toolSummary: "ls", toolDone: true },
+    ],
+  };
+  assert.deepEqual(
+    conversationDetailFrom(body, "c1").messages[1].parts.map((p) => (p.kind === "tool" ? p.status : p.kind)),
+    ["error", "done"],
+  );
+});
+
 test("shows the message that started a run in progress, after the saved transcript", () => {
   const body = { running: true, userInput: "Go on", transcript: [] };
   assert.deepEqual(conversationDetailFrom(body, "c1"), {

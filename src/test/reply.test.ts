@@ -135,3 +135,16 @@ test("skips a malformed frame or an event this version does not know", () => {
   builder.feed(JSON.stringify({ type: "tool_result", name: "glob", result: "" }));
   assert.deepEqual(messages, [{ id: "r1", role: "assistant", parts: [] }]);
 });
+
+test("shows a call as failed when the instance flags its result, and as done otherwise", () => {
+  const { messages } = run([
+    { type: "tool_start", name: "execute_command", id: "a", args: { command: "cat missing" }, label: "Running command", summary: "cat missing" },
+    { type: "tool_start", name: "execute_command", id: "b", args: { command: "ls" }, label: "Running command", summary: "ls" },
+    { type: "tool_result", name: "execute_command", id: "a", result: "Error: command exited with code 1", failed: true },
+    { type: "tool_result", name: "execute_command", id: "b", result: "a.ts" },
+  ]);
+  assert.deepEqual(
+    messages[0].parts.map((p) => (p.kind === "tool" ? p.status : p.kind)),
+    ["error", "done"],
+  );
+});
