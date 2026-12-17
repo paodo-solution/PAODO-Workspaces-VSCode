@@ -24,7 +24,7 @@ export type FilesLog = {
   skipped?: string[];
 };
 
-/** The conversation another agent opened for a delegated task (the app's `call_agent`). */
+/** The conversation another agent opened for a delegated task (the app's `external_agent`, `call_agent` before). */
 export type Callee = { workspaceId: string; workspaceName?: string; conversationId: string };
 
 // The app's conversation steps: prose, reasoning (also prose written before a tool call), a tool call as its

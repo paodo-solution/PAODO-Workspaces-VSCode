@@ -73,11 +73,20 @@ test("reads a transcript as messages: each user message starts one, the steps af
       { role: "user", content: "Fix the build" },
       { role: "reasoning", content: "Looking at the log." },
       { role: "assistant", content: "Let me read it.", thinking: true },
-      { role: "tool_start", toolName: "file_read", toolSummary: "build.log", toolDone: true, toolInput: { file_path: "build.log" }, toolOutput: "ok" },
       {
         role: "tool_start",
-        toolName: "call_agent",
-        toolSummary: "→ tester",
+        toolName: "execute_command",
+        toolLabel: "Running command",
+        toolSummary: "cat build.log",
+        toolDone: true,
+        toolInput: { command: "cat build.log" },
+        toolOutput: "ok",
+      },
+      {
+        role: "tool_start",
+        toolName: "external_agent",
+        toolLabel: "Calling agent",
+        toolSummary: "→ tester · review",
         toolDone: true,
         calleeWorkspaceId: "w2",
         calleeWorkspaceName: "tester",
@@ -102,15 +111,15 @@ test("reads a transcript as messages: each user message starts one, the steps af
           { kind: "reasoning", text: "Let me read it." },
           {
             kind: "tool",
-            name: "Reading file",
-            input: "build.log",
+            name: "Running command",
+            input: "cat build.log",
             status: "done",
-            detail: { tool: "file_read", input: { file_path: "build.log" }, output: "ok" },
+            detail: { tool: "execute_command", input: { command: "cat build.log" }, output: "ok" },
           },
           {
             kind: "tool",
-            name: "call agent",
-            input: "→ tester",
+            name: "Calling agent",
+            input: "→ tester · review",
             status: "done",
             callee: { workspaceId: "w2", conversationId: "c9", workspaceName: "tester" },
           },
@@ -129,13 +138,16 @@ test("labels a saved tool call as the instance did, or as before when an older i
     running: false,
     transcript: [
       { role: "user", content: "Get the report" },
-      { role: "tool_start", toolName: "drive_terminal", toolLabel: "Copying from drive", toolSummary: "Docs · cp r.pdf /workspace" },
+      { role: "tool_start", toolName: "drive_terminal", toolLabel: "Pull from drive", toolSummary: "Docs · cp r.pdf /workspace" },
       { role: "tool_start", toolName: "drive_terminal", toolSummary: "d1 · ls" },
+      // An older conversation's delegated task keeps its link to the other agent.
+      { role: "tool_start", toolName: "call_agent", toolSummary: "→ tester", calleeWorkspaceId: "w2", calleeConversationId: "c9" },
     ],
   };
   assert.deepEqual(conversationDetailFrom(body, "c1").messages[1].parts, [
-    { kind: "tool", name: "Copying from drive", input: "Docs · cp r.pdf /workspace", status: "done" },
+    { kind: "tool", name: "Pull from drive", input: "Docs · cp r.pdf /workspace", status: "done" },
     { kind: "tool", name: "drive terminal", input: "d1 · ls", status: "done" },
+    { kind: "tool", name: "call agent", input: "→ tester", status: "done", callee: { workspaceId: "w2", conversationId: "c9" } },
   ]);
 });
 

@@ -86,7 +86,7 @@ export class ReplyBuilder {
         const output = typeof e.result === "string" ? e.result : undefined;
         // The instance flags a failed result; an older one never does, so its calls stay done.
         const status = e.failed === true ? "error" : "done";
-        return this.update(name, id, { status, ...(name === "call_agent" ? { callee: calleeOf(e.meta) } : {}) }, true, output);
+        return this.update(name, id, { status, callee: calleeOf(e.meta) }, true, output);
       }
       case "error":
         this.flush("text");
